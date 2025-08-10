@@ -149,37 +149,55 @@ int parseNumber(char *str) {
     return num;
 }
 
-int main(int argc, char *argv[]) {
+int main(int argc, char *argv[]) { 
     int fd, n = DEFAULT_LINES;
+    int i = 1;
     
-    // Parse command line arguments - handle both -n NUM and -NUM syntax
-    if (argc > 1 && argv[1][0] == '-') {
-        if (argv[1][1] == 'n') {
-            // Handle -n NUM syntax (e.g., tail -n 5 file)
-            if (argc < 3) {
-                printf(2, "tail: option requires argument -- n\n");
+    // Parse command line arguments using index-based approach
+    // Handle both -n NUM and -NUM syntax
+    while (i < argc) {
+        if (argv[i][0] == '-') {
+            // This is an option
+            switch (argv[i][1]) {
+            case 'n':
+                // -n option, must have another argument
+                if (i + 1 < argc) {
+                    i++;
+                    n = parseNumber(argv[i]);
+                } else {
+                    printf(2, "tail: option requires argument -- n\n");
+                    exit();
+                }
+                i++;
+                break;
+            case '0': case '1': case '2': case '3': case '4':
+            case '5': case '6': case '7': case '8': case '9':
+                // -NUM syntax (e.g., tail -5 file)
+                n = parseNumber(&argv[i][1]);
+                i++;
+                break;
+            default:
+                printf(2, "tail: invalid option -- %c\n", argv[i][1]);
                 exit();
             }
-            n = parseNumber(argv[2]);
-            argv += 2;
-            argc -= 2;
         } else {
-            // Handle -NUM syntax (e.g., tail -5 file)
-            n = parseNumber(&argv[1][1]);
-            argv++;
-            argc--;
+            // Not an option - start of file arguments
+            break;
         }
     }
     
+    // Calculate number of files and whether to show headers
+    int fileCount = argc - i;
+    int printHeaders = (fileCount > 1);
+    
     // No files specified - read from stdin
-    if (argc <= 1) {
+    if (fileCount == 0) {
         processTail(0, n);  // fd 0 is stdin
         printLastNLines(n, "", 0);
         cleanup();
     } else {
         // Process one or more files
-        int printHeaders = (argc > 2);  // Print headers only for multiple files
-        for (int i = 1; i < argc; i++) {
+        for (; i < argc; i++) {
             // Try to open each file
             if ((fd = open(argv[i], 0)) < 0) {
                 printf(2, "tail: cannot open '%s'\n", argv[i]);
@@ -190,7 +208,7 @@ int main(int argc, char *argv[]) {
             close(fd);
             cleanup();  // Reset buffer for next file
             
-            if (i < argc - 1) {
+            if (printHeaders && i < argc - 1) {
                 printf(1, "\n");
             }
         }
